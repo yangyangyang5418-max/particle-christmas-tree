@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>粒子圣诞树 · Merry Christmas</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1833'/%3E%3Cpath d='M32 10 L18 34 H26 L16 50 H48 L38 34 H46 Z' fill='%23fff5fb'/%3E%3Cpath d='M32 10 L18 34 H26 L16 50 H48 L38 34 H46 Z' fill='%23ffb8de' fill-opacity='.35'/%3E%3Ccircle cx='32' cy='10' r='4' fill='%23ffb8de'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap">
+  <style>
+    :root {
+      /* 墨黑夜空兜底：与 tree.js 首帧压暗夜空无缝衔接，避免加载前色彩闪烁 */
+      --bg-deep: #02040a;
+      --bg-mid: #050a16;
+      --bg-high: #0a1224;
+      /* 纯白星辉 + 浅樱粉 + 冰蓝雪山微光 */
+      --accent: #ffb8de;
+      --accent-soft: #fff5fb;
+      --accent-rgb: 255, 184, 222;
+      --ice-blue: #b9dcff;
+      --rose-red: #e0183e;
+      --text-primary: #fff5fb;
+      --glass-bg: rgba(5, 14, 32, 0.36);
+      --glass-border: rgba(185, 220, 255, 0.12);
+      --font-mono: "SF Mono", "JetBrains Mono", "Fira Code", Menlo, Monaco, Consolas, "PingFang SC", monospace;
+      --font-display: "Great Vibes", "Snell Roundhand", "Zapfino", "Edwardian Script ITC", "Brush Script MT", "Apple Chancery", "Segoe Script", cursive;
+      --font-serif: "Songti SC", "STSong", "Noto Serif SC", "Hiragino Mincho ProN", "PingFang SC", serif;
+    }
+
+    /* 阶段情绪主题色联动 */
+    body[data-mood="ice"] {
+      --accent: #b9dcff;
+      --accent-soft: #eef7ff;
+      --accent-rgb: 185, 220, 255;
+    }
+
+    body[data-mood="nebula"] {
+      --accent: #ff9fd1;
+      --accent-soft: #ffe6f3;
+      --accent-rgb: 255, 159, 209;
+    }
+
+    body[data-mood="ribbon"] {
+      --accent: #ff79be;
+      --accent-soft: #ffe0f0;
+      --accent-rgb: 255, 121, 190;
+    }
+
+    body[data-mood="warm"] {
+      --accent: #ffb8de;
+      --accent-soft: #fff5fb;
+      --accent-rgb: 255, 184, 222;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      color: var(--text-primary);
+      font-family: var(--font-serif);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* 底层：墨黑夜空兜底与极克制冷雾微光 */
+    .sky-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 82% 58% at 50% 34%, rgba(22, 45, 87, 0.16) 0%, rgba(11, 24, 51, 0.09) 52%, transparent 82%),
+        radial-gradient(circle at 16% 18%, rgba(185, 220, 255, 0.04) 0%, transparent 42%),
+        radial-gradient(circle at 82% 62%, rgba(255, 184, 222, 0.04) 0%, transparent 46%),
+        linear-gradient(180deg, var(--bg-deep) 0%, #040813 34%, var(--bg-mid) 64%, var(--bg-high) 100%);
+      transition: background 0.9s ease;
+    }
+
+    .stars-layer {
+      position: absolute;
+      inset: 0;
+      background-repeat: repeat;
+    }
+
+    .stars-layer--deep {
+      background-image:
+        radial-gradient(1px 1px at 38px 64px, rgba(255, 255, 255, 0.68), transparent),
+        radial-gradient(1px 1px at 164px 192px, rgba(185, 220, 255, 0.62), transparent),
+        radial-gradient(1.1px 1.1px at 296px 88px, rgba(255, 245, 251, 0.7), transparent),
+        radial-gradient(1px 1px at 418px 312px, rgba(238, 247, 255, 0.56), transparent),
+        radial-gradient(1.2px 1.2px at 112px 348px, rgba(185, 220, 255, 0.64), transparent),
+        radial-gradient(1px 1px at 486px 146px, rgba(255, 224, 240, 0.58), transparent),
+        radial-gradient(1px 1px at 242px 274px, rgba(214, 236, 255, 0.54), transparent);
+      background-size: 530px 410px;
+      opacity: 0.5;
+      animation: twinkleSlow 8.5s ease-in-out infinite alternate;
+    }
+
+    .stars-layer--mid {
+      background-image:
+        radial-gradient(1.3px 1.3px at 92px 128px, rgba(255, 255, 255, 0.8), transparent),
+        radial-gradient(1.2px 1.2px at 334px 74px, rgba(255, 196, 228, 0.72), transparent),
+        radial-gradient(1.4px 1.4px at 562px 246px, rgba(185, 220, 255, 0.78), transparent),
+        radial-gradient(1.1px 1.1px at 218px 438px, rgba(255, 255, 255, 0.7), transparent),
+        radial-gradient(1.3px 1.3px at 648px 496px, rgba(214, 236, 255, 0.72), transparent),
+        radial-gradient(1.2px 1.2px at 446px 382px, rgba(255, 214, 236, 0.66), transparent);
+      background-size: 710px 570px;
+      background-position: 37px 53px;
+      opacity: 0.44;
+      animation: twinkleMid 6.2s ease-in-out infinite alternate-reverse;
+    }
+
+    .stars-layer--bright {
+      background-image:
+        radial-gradient(1.8px 1.8px at 146px 214px, rgba(255, 255, 255, 0.9), transparent),
+        radial-gradient(1.6px 1.6px at 518px 136px, rgba(255, 214, 236, 0.84), transparent),
+        radial-gradient(1.7px 1.7px at 774px 392px, rgba(185, 220, 255, 0.84), transparent),
+        radial-gradient(1.5px 1.5px at 362px 588px, rgba(255, 245, 251, 0.82), transparent);
+      background-size: 890px 670px;
+      background-position: -60px 24px;
+      opacity: 0.38;
+      animation: twinkleFast 4.9s ease-in-out infinite alternate;
+    }
+
+    @keyframes twinkleSlow {
+      0% { opacity: 0.34; }
+      100% { opacity: 0.58; }
+    }
+
+    @keyframes twinkleMid {
+      0% { opacity: 0.27; }
+      100% { opacity: 0.52; }
+    }
+
+    @keyframes twinkleFast {
+      0% { opacity: 0.21; }
+      100% { opacity: 0.48; }
+    }
+
+    /* 全屏粒子画布（id 固定为 scene） */
+    #scene {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      background: transparent;
+    }
+
+    /* 极轻柔电影暗角：四边微包裹，底部通过蒙版透出，绝不压黑暗红玫瑰花海 */
+    .cinema-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(
+        ellipse 86% 80% at 50% 40%,
+        transparent 60%,
+        rgba(2, 4, 10, 0.16) 84%,
+        rgba(2, 4, 10, 0.36) 100%
+      );
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 56%, rgba(0, 0, 0, 0.28) 67%, transparent 78%);
+      mask-image: linear-gradient(to bottom, #000 0%, #000 56%, rgba(0, 0, 0, 0.28) 67%, transparent 78%);
+    }
+
+    /* 界面覆盖层 */
+    .ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    /* 左侧半透明悬浮代码流：近乎无框的深蓝微玻璃，随剧情滚动聚焦并逐步退隐 */
+    .code-panel {
+      --code-viewport: 176px;
+      position: fixed;
+      top: max(18px, env(safe-area-inset-top));
+      left: max(18px, env(safe-area-inset-left));
+      width: min(340px, calc(100vw - 32px));
+      background: linear-gradient(
+        102deg,
+        rgba(2, 6, 16, 0.34) 0%,
+        rgba(3, 9, 20, 0.14) 58%,
+        rgba(3, 9, 20, 0) 100%
+      );
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      border: 0;
+      border-left: 1px solid rgba(185, 220, 255, 0.07);
+      border-radius: 12px;
+      box-shadow: none;
+      overflow: hidden;
+      pointer-events: auto;
+      user-select: none;
+      opacity: 0.90;
+      transform: translateX(0);
+      transition:
+        opacity 0.85s ease,
+        transform 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+        filter 0.85s ease,
+        border-color 0.5s ease;
+    }
+
+    /* 开场 0.0–2.0s 屏息静置：代码面板沉静低干扰，悬停/点击即唤亮 */
+    .code-panel.is-opening {
+      opacity: 0.62;
+    }
+
+    /* heart：柔和淡化并轻微左移，退居幕后 */
+    .code-panel.is-climax {
+      opacity: 0.32;
+      transform: translateX(-10px);
+    }
+
+    /* wish：深度退隐，仅留极低调微光痕迹（悬停 / 聚焦 / 触碰可唤回） */
+    .code-panel.is-deep-rest {
+      opacity: 0.10;
+      transform: translateX(-14px);
+      filter: saturate(0.78);
+    }
+
+    .code-panel:hover,
+    .code-panel:focus-within,
+    .code-panel.is-awake,
+    .code-panel.is-opening:hover,
+    .code-panel.is-opening:focus-within,
+    .code-panel.is-climax:hover,
+    .code-panel.is-climax:focus-within,
+    .code-panel.is-climax.is-awake,
+    .code-panel.is-deep-rest:hover,
+    .code-panel.is-deep-rest:focus-within,
+    .code-panel.is-deep-rest.is-awake {
+      opacity: 0.96;
+      transform: translateX(0);
+      filter: none;
+    }
+
+    .code-panel__header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 8px 12px;
+      background: transparent;
+      border: 0;
+      border-bottom: 1px solid rgba(185, 220, 255, 0.07);
+      color: inherit;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.35s ease, background-color 0.25s ease;
+    }
+
+    .code-panel__header:hover {
+      background: rgba(185, 220, 255, 0.04);
+    }
+
+    .code-panel__header:focus-visible {
+      outline: 1px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    .code-panel.is-collapsed .code-panel__header {
+      border-bottom-color: transparent;
+    }
+
+    .code-panel__title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .window-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .window-dots span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      opacity: 0.5;
+    }
+
+    .window-dots span:nth-child(1) { background: #ffb8de; }
+    .window-dots span:nth-child(2) { background: #fff5fb; }
+    .window-dots span:nth-child(3) { background: #b9dcff; }
+
+    .code-panel__filename {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      letter-spacing: 0.05em;
+      color: rgba(255, 245, 251, 0.82);
+    }
+
+    .code-panel__meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .stage-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 1.5px 7.5px;
+      border-radius: 999px;
+      background: rgba(var(--accent-rgb), 0.12);
+      border: 1px solid rgba(var(--accent-rgb), 0.24);
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.05em;
+      color: var(--accent-soft);
+      transition: background-color 0.4s ease, border-color 0.4s ease, color 0.4s ease;
+    }
+
+    .stage-pill__dot {
+      width: 4.5px;
+      height: 4.5px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 7px var(--accent);
+      transition: background-color 0.4s ease, box-shadow 0.4s ease;
+    }
+
+    .stage-pill.is-waiting {
+      background: rgba(185, 220, 255, 0.1);
+      border-color: rgba(185, 220, 255, 0.24);
+      color: var(--ice-blue);
+    }
+
+    .stage-pill.is-waiting .stage-pill__dot {
+      background: var(--ice-blue);
+      box-shadow: 0 0 7px var(--ice-blue);
+    }
+
+    .code-panel__chevron {
+      width: 12px;
+      height: 12px;
+      color: rgba(214, 236, 255, 0.44);
+      transition: transform 0.3s ease, color 0.25s ease;
+    }
+
+    .code-panel__header:hover .code-panel__chevron {
+      color: rgba(255, 245, 251, 0.8);
+    }
+
+    .code-panel.is-collapsed .code-panel__chevron {
+      transform: rotate(-90deg);
+    }
+
+    /* 固定适中可视高度的滚动聚焦视窗 + 上下柔和渐变遮罩 */
+    .code-panel__body {
+      position: relative;
+      height: var(--code-viewport);
+      padding: 10px 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      -webkit-overflow-scrolling: touch;
+      font-family: var(--font-mono);
+      font-size: 11.25px;
+      line-height: 1.62;
+      opacity: 1;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 15%, #000 85%, transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 15%, #000 85%, transparent 100%);
+      transition:
+        height 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+        padding 0.3s ease,
+        opacity 0.28s ease,
+        mask-image 0.3s ease;
+    }
+
+    .code-panel__body::-webkit-scrollbar {
+      display: none;
+    }
+
+    .code-panel.is-collapsed .code-panel__body {
+      height: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      opacity: 0;
+      pointer-events: none;
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+
+    .code-line {
+      position: relative;
+      display: grid;
+      grid-template-columns: 20px 1fr;
+      align-items: baseline;
+      gap: 7px;
+      margin: 1px 6px;
+      padding: 1.5px 9px 1.5px 7px;
+      border-radius: 6px;
+      border-left: 2px solid transparent;
+      color: rgba(238, 236, 252, 0.62);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition:
+        background-color 0.38s ease,
+        border-color 0.38s ease,
+        color 0.38s ease,
+        box-shadow 0.38s ease;
+    }
+
+    .code-line__num {
+      font-size: 9.8px;
+      text-align: right;
+      color: rgba(185, 220, 255, 0.28);
+      transition: color 0.35s ease;
+    }
+
+    .code-line__content {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tok-kw {
+      color: rgba(185, 220, 255, 0.86);
+    }
+
+    .tok-fn {
+      color: rgba(255, 226, 242, 0.92);
+      transition: color 0.38s ease, text-shadow 0.38s ease;
+    }
+
+    .tok-punct {
+      color: rgba(208, 220, 244, 0.5);
+    }
+
+    .tok-comment {
+      color: rgba(168, 190, 224, 0.5);
+      transition: color 0.38s ease;
+    }
+
+    /* 已走过的阶段：柔和暗淡，行号保留微粉印记 */
+    .code-line.is-done {
+      color: rgba(228, 232, 248, 0.44);
+    }
+
+    .code-line.is-done .code-line__num {
+      color: rgba(var(--accent-rgb), 0.52);
+    }
+
+    .code-line.is-done .tok-fn {
+      color: rgba(244, 214, 232, 0.62);
+    }
+
+    /* 当前激活阶段：独立圆角胶囊高亮 + 细腻微光扫描 + 闪烁光标 */
+    .code-line.is-active {
+      background: linear-gradient(
+        90deg,
+        rgba(var(--accent-rgb), 0.22) 0%,
+        rgba(var(--accent-rgb), 0.08) 68%,
+        rgba(var(--accent-rgb), 0.01) 100%
+      );
+      border-left-color: var(--accent);
+      color: #ffffff;
+      box-shadow:
+        inset 0 0 16px rgba(var(--accent-rgb), 0.16),
+        0 0 14px rgba(var(--accent-rgb), 0.16);
+    }
+
+    .code-line.is-active::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.16) 46%,
+        transparent 74%
+      );
+      transform: translateX(-120%);
+      animation: codeScan 2s ease-in-out infinite;
+    }
+
+    .code-line.is-active .code-line__num {
+      color: var(--accent-soft);
+    }
+
+    .code-line.is-active .tok-fn {
+      color: var(--accent-soft);
+      text-shadow:
+        0 0 12px rgba(var(--accent-rgb), 0.95),
+        0 0 24px rgba(var(--accent-rgb), 0.42);
+    }
+
+    .code-line.is-active .tok-fn::after {
+      content: "";
+      display: inline-block;
+      width: 1.5px;
+      height: 0.92em;
+      margin-left: 3px;
+      vertical-align: -0.12em;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      animation: cursorBlink 1.05s steps(1, end) infinite;
+    }
+
+    .code-line.is-active .tok-comment {
+      color: rgba(255, 240, 249, 0.88);
+    }
+
+    @keyframes codeScan {
+      0% { transform: translateX(-120%); }
+      58%, 100% { transform: translateX(120%); }
+    }
+
+    @keyframes cursorBlink {
+      0%, 52% { opacity: 1; }
+      53%, 100% { opacity: 0; }
+    }
+
+    /* 终章尾声：点亮 pulseHeart 函数名与微光心跳点 */
+    .code-line.is-epilogue .code-line__num {
+      color: rgba(var(--accent-rgb), 0.76);
+    }
+
+    .code-line.is-epilogue .tok-fn {
+      color: #ffc4e4;
+      animation: epilogueTextPulse 2.6s ease-in-out infinite;
+    }
+
+    .code-line.is-epilogue .tok-comment {
+      color: rgba(250, 228, 242, 0.76);
+    }
+
+    @keyframes epilogueTextPulse {
+      0%, 100% {
+        text-shadow: 0 0 6px rgba(255, 184, 222, 0.32);
+        opacity: 0.82;
+      }
+      50% {
+        text-shadow: 0 0 14px rgba(255, 170, 216, 0.92);
+        opacity: 1;
+      }
+    }
+
+    /* 终幕树底落款位：Merry Christmas 锚定在圣诞树主轴正下方的地面光环前缘 */
+    .wish-title-stage {
+      --wipe: -12%;
+      --spark-x: 4%;
+      position: fixed;
+      left: 44%;
+      bottom: clamp(18px, 3.8vh, 42px);
+      transform: translateX(-50%);
+      z-index: 3;
+      width: max-content;
+      max-width: calc(100vw - 32px);
+      pointer-events: none;
+    }
+
+    @media (min-width: 769px) and (max-aspect-ratio: 21/20) {
+      .wish-title-stage {
+        left: 50%;
+      }
+    }
+
+    .wish-title-mask {
+      display: inline-block;
+      opacity: 0;
+      -webkit-mask-image: linear-gradient(
+        90deg,
+        #000 0%,
+        #000 var(--wipe),
+        transparent calc(var(--wipe) + 12%)
+      );
+      mask-image: linear-gradient(
+        90deg,
+        #000 0%,
+        #000 var(--wipe),
+        transparent calc(var(--wipe) + 12%)
+      );
+    }
+
+    .wish-title-stage.is-writing .wish-title-mask,
+    .wish-title-stage.is-written .wish-title-mask {
+      opacity: 1;
+    }
+
+    .wish-title-stage.is-written .wish-title-mask {
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+
+    /* 重播瞬间清理：禁用过渡，避免标题与诗句出现淡出残影 */
+    .wish-title-stage.is-instant .wish-title-mask,
+    .wish-title-stage.is-instant .wish-title-spark,
+    .wish-overlay.is-instant::before,
+    .wish-overlay.is-instant .wish-char {
+      transition: none;
+      animation: none;
+    }
+
+    /* Merry Christmas 浪漫花体：明显放大字号 + 更强星辉外发光，充足内边距防裁切 */
+    .wish-title {
+      display: block;
+      margin: 0;
+      padding: 0.24em 0.5em 0.38em;
+      overflow: visible;
+      font-family: var(--font-display);
+      font-style: normal;
+      font-size: clamp(3rem, 5.2vw, 4.9rem);
+      font-weight: 400;
+      letter-spacing: 0.012em;
+      line-height: 1.28;
+      white-space: nowrap;
+      background: linear-gradient(180deg, #ffffff 0%, #fff5fb 38%, #ffd6ec 72%, #ffb4dc 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      -webkit-text-fill-color: transparent;
+      filter:
+        drop-shadow(0 0 14px rgba(255, 150, 205, 0.78))
+        drop-shadow(0 0 38px rgba(255, 220, 240, 0.5))
+        drop-shadow(0 0 72px rgba(255, 130, 200, 0.4))
+        drop-shadow(0 0 110px rgba(214, 236, 255, 0.26))
+        drop-shadow(0 4px 16px rgba(2, 6, 16, 0.85));
+    }
+
+    .wish-title-stage.is-written .wish-title {
+      animation: wishTitleBreathe 4.5s ease-in-out 0.6s infinite;
+    }
+
+    @keyframes wishTitleBreathe {
+      0%, 100% {
+        filter:
+          drop-shadow(0 0 14px rgba(255, 150, 205, 0.78))
+          drop-shadow(0 0 38px rgba(255, 220, 240, 0.5))
+          drop-shadow(0 0 72px rgba(255, 130, 200, 0.4))
+          drop-shadow(0 0 110px rgba(214, 236, 255, 0.26))
+          drop-shadow(0 4px 16px rgba(2, 6, 16, 0.85));
+      }
+      50% {
+        filter:
+          drop-shadow(0 0 18px rgba(255, 168, 214, 0.92))
+          drop-shadow(0 0 48px rgba(255, 240, 250, 0.62))
+          drop-shadow(0 0 88px rgba(255, 140, 205, 0.5))
+          drop-shadow(0 0 130px rgba(214, 236, 255, 0.36))
+          drop-shadow(0 4px 16px rgba(2, 6, 16, 0.85));
+      }
+    }
+
+    /* 领航书写星芒：纯 CSS 径向光核 + 十字细星芒，跟随扫写最前沿 */
+    .wish-title-spark {
+      position: absolute;
+      left: var(--spark-x);
+      top: 54%;
+      width: 38px;
+      height: 38px;
+      margin: -19px 0 0 -19px;
+      opacity: 0;
+      pointer-events: none;
+      will-change: left, opacity, transform;
+    }
+
+    .wish-title-spark::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(
+        circle,
+        #ffffff 0%,
+        rgba(255, 246, 252, 0.95) 14%,
+        rgba(255, 190, 228, 0.62) 32%,
+        rgba(255, 150, 210, 0.18) 54%,
+        transparent 72%
+      );
+    }
+
+    .wish-title-spark::after {
+      content: "";
+      position: absolute;
+      inset: -8px;
+      background:
+        linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.95) 50%, transparent 100%) center / 100% 1.6px no-repeat,
+        linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.95) 50%, transparent 100%) center / 1.6px 100% no-repeat,
+        linear-gradient(45deg, transparent 0%, rgba(255, 220, 244, 0.6) 50%, transparent 100%) center / 72% 1.2px no-repeat,
+        linear-gradient(-45deg, transparent 0%, rgba(255, 220, 244, 0.6) 50%, transparent 100%) center / 72% 1.2px no-repeat;
+      filter: drop-shadow(0 0 6px rgba(255, 190, 228, 0.9));
+    }
+
+    .wish-title-stage.is-sparking .wish-title-spark {
+      opacity: 1;
+    }
+
+    .wish-title-stage.is-spark-burst .wish-title-spark {
+      opacity: 1;
+      animation: wishSparkBurst 0.46s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes wishSparkBurst {
+      0% {
+        opacity: 1;
+        transform: scale(1);
+      }
+      35% {
+        opacity: 1;
+        transform: scale(1.9);
+      }
+      100% {
+        opacity: 0;
+        transform: scale(2.8);
+      }
+    }
+
+    /* 桌面端右侧黄金留白祝福区：两段四行现代短诗，与树底落款形成呼应 */
+    .wish-overlay {
+      position: fixed;
+      top: 37.5%;
+      right: clamp(52px, 7.5vw, 124px);
+      left: auto;
+      bottom: auto;
+      transform: translateY(-50%);
+      width: max-content;
+      max-width: min(460px, 44vw);
+      text-align: left;
+      padding: 16px 18px 18px 20px;
+      pointer-events: none;
+    }
+
+    /* 无边框深蓝夜雾径向柔暗衬底，确保雪山前每个字清透锐利 */
+    .wish-overlay::before {
+      content: "";
+      position: absolute;
+      inset: -88px -110px -84px -110px;
+      z-index: -1;
+      background: radial-gradient(
+        ellipse closest-side at 50% 50%,
+        rgba(2, 4, 10, 0.56) 0%,
+        rgba(2, 4, 10, 0.34) 42%,
+        rgba(2, 4, 10, 0.12) 72%,
+        rgba(2, 4, 10, 0) 100%
+      );
+      opacity: 0;
+      transition: opacity 1.6s ease;
+      pointer-events: none;
+    }
+
+    .wish-overlay.has-scrim::before {
+      opacity: 1;
+    }
+
+    .wish-blessing {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: clamp(0.95rem, 1.3vw, 1.12rem);
+      font-weight: 400;
+      line-height: 1.95;
+      letter-spacing: 0.055em;
+    }
+
+    .wish-stanza {
+      display: block;
+    }
+
+    .wish-stanza + .wish-stanza {
+      margin-top: 15px;
+    }
+
+    .wish-line {
+      display: block;
+      margin: 0;
+      white-space: nowrap;
+      color: rgba(255, 245, 251, 0.92);
+      text-shadow:
+        0 0 14px rgba(255, 184, 222, 0.26),
+        0 2px 14px rgba(2, 6, 18, 0.96);
+    }
+
+    .wish-line--2,
+    .wish-line--4 {
+      color: #fff8fc;
+      text-shadow:
+        0 0 18px rgba(255, 184, 222, 0.4),
+        0 2px 14px rgba(2, 6, 18, 0.96);
+    }
+
+    /* 中文短诗逐字点亮：星芒领航光团包裹字迹后回落为清透珠光白 */
+    .wish-char {
+      position: relative;
+      display: inline-block;
+      white-space: pre;
+      isolation: isolate;
+      opacity: 0;
+      transform: translateY(8px) scale(0.96);
+      filter: blur(4px);
+      transition:
+        opacity 0.52s ease,
+        transform 0.68s cubic-bezier(0.22, 1, 0.36, 1),
+        filter 0.56s ease,
+        text-shadow 0.68s ease;
+      will-change: opacity, transform, filter;
+    }
+
+    .wish-char.is-visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      filter: blur(0);
+      text-shadow:
+        0 0 13px rgba(255, 184, 222, 0.55),
+        0 0 26px rgba(255, 214, 238, 0.22);
+      animation: wishCharBloom 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .wish-char.is-leading::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      z-index: -1;
+      width: 2.4em;
+      height: 2.4em;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(
+        circle,
+        rgba(255, 255, 255, 1) 0%,
+        rgba(255, 245, 251, 0.94) 15%,
+        rgba(255, 186, 226, 0.5) 34%,
+        rgba(255, 150, 210, 0.16) 55%,
+        transparent 72%
+      );
+      box-shadow: 0 0 20px rgba(255, 232, 246, 0.85);
+      pointer-events: none;
+      animation: wishCharLeadGlow 0.32s ease-out both;
+    }
+
+    .wish-char.is-visible.is-leading {
+      animation: wishCharLead 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes wishCharBloom {
+      0% {
+        text-shadow:
+          0 0 2px rgba(255, 255, 255, 0),
+          0 0 0 rgba(255, 190, 225, 0);
+      }
+      30% {
+        text-shadow:
+          0 0 18px rgba(255, 255, 255, 0.98),
+          0 0 38px rgba(255, 168, 214, 0.85),
+          0 0 60px rgba(255, 120, 185, 0.5);
+      }
+      100% {
+        text-shadow:
+          0 0 13px rgba(255, 184, 222, 0.55),
+          0 0 26px rgba(255, 214, 238, 0.22);
+      }
+    }
+
+    @keyframes wishCharLead {
+      0% {
+        text-shadow:
+          0 0 4px rgba(255, 255, 255, 0.2),
+          0 0 0 rgba(255, 190, 225, 0);
+      }
+      28% {
+        text-shadow:
+          0 0 20px rgba(255, 255, 255, 1),
+          0 0 42px rgba(255, 170, 216, 0.95),
+          0 0 72px rgba(255, 110, 180, 0.55);
+      }
+      100% {
+        text-shadow:
+          0 0 13px rgba(255, 184, 222, 0.55),
+          0 0 26px rgba(255, 214, 238, 0.22);
+      }
+    }
+
+    @keyframes wishCharLeadGlow {
+      0% {
+        opacity: 0.95;
+        transform: translate(-50%, -50%) scale(0.68);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(1.6);
+      }
+    }
+
+    /* 右下角幽灵态播放/重播控制区：播片期间低调隐退，定格后柔和浮现 */
+    .controls {
+      position: fixed;
+      right: max(22px, env(safe-area-inset-right));
+      bottom: max(22px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .replay-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 36px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(185, 220, 255, 0.24);
+      background: rgba(6, 16, 36, 0.46);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: rgba(255, 245, 251, 0.92);
+      font-family: var(--font-serif);
+      font-size: 13px;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      opacity: 0.86;
+      box-shadow:
+        0 6px 20px rgba(2, 6, 16, 0.4),
+        0 0 18px rgba(255, 184, 222, 0.12);
+      transition:
+        opacity 0.6s ease,
+        transform 0.22s ease,
+        background-color 0.28s ease,
+        border-color 0.28s ease,
+        box-shadow 0.28s ease;
+    }
+
+    .controls.is-playing .replay-btn {
+      opacity: 0.3;
+      border-color: rgba(185, 220, 255, 0.13);
+      background: rgba(5, 14, 32, 0.26);
+      box-shadow: 0 4px 14px rgba(2, 6, 16, 0.22);
+    }
+
+    .controls.is-resting .replay-btn {
+      opacity: 0.92;
+      border-color: rgba(255, 184, 222, 0.4);
+      box-shadow:
+        0 8px 22px rgba(2, 6, 16, 0.44),
+        0 0 22px rgba(255, 184, 222, 0.24);
+    }
+
+    .replay-btn:hover,
+    .controls.is-playing .replay-btn:hover {
+      opacity: 1;
+      background: rgba(16, 34, 68, 0.7);
+      border-color: rgba(255, 196, 228, 0.64);
+      box-shadow:
+        0 10px 26px rgba(2, 6, 16, 0.52),
+        0 0 26px rgba(255, 184, 222, 0.32);
+      transform: translateY(-1px);
+    }
+
+    .replay-btn:active {
+      transform: translateY(0) scale(0.97);
+    }
+
+    .replay-btn:focus-visible {
+      opacity: 1;
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .replay-btn__icon {
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
+    }
+
+    .replay-btn.is-spinning .replay-btn__icon {
+      animation: replaySpin 0.54s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes replaySpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .engine-hint {
+      display: none;
+      margin: 0;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(5, 14, 32, 0.56);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.03em;
+      color: rgba(185, 220, 255, 0.82);
+    }
+
+    .engine-hint.is-visible {
+      display: block;
+    }
+
+    /* 移动端自适应（width <= 768px）：祝福切回底部安全可读区，避免压树 */
+    @media (max-width: 768px) {
+      .code-panel {
+        --code-viewport: 136px;
+        top: max(12px, env(safe-area-inset-top));
+        left: max(12px, env(safe-area-inset-left));
+        width: min(290px, calc(100vw - 104px));
+        border-radius: 10px;
+      }
+
+      /* 移动端 wish：深度退隐至极低透明度，触碰可临时唤回 */
+      .code-panel.is-deep-rest {
+        opacity: 0.05;
+        transform: translateX(-8px);
+      }
+
+      .code-panel.is-climax {
+        opacity: 0.30;
+        transform: translateX(-6px);
+      }
+
+      .code-panel__header {
+        padding: 6.5px 10px;
+      }
+
+      .code-panel__body {
+        padding: 7px 0;
+        font-size: 9.6px;
+        line-height: 1.56;
+      }
+
+      .code-line {
+        grid-template-columns: 16px 1fr;
+        gap: 5px;
+        margin: 1px 4px;
+        padding: 1px 7px 1px 5px;
+      }
+
+      /* 小屏下重播按钮移至右上角，与左上角代码流顶栏错开 */
+      .controls {
+        top: max(12px, env(safe-area-inset-top));
+        right: max(12px, env(safe-area-inset-right));
+        bottom: auto;
+      }
+
+      .replay-btn {
+        min-height: 32px;
+        padding: 5px 12px;
+        font-size: 12px;
+      }
+
+      .wish-overlay {
+        top: auto;
+        right: auto;
+        left: 50%;
+        bottom: max(20px, calc(env(safe-area-inset-bottom) + 12px));
+        transform: translateX(-50%);
+        width: calc(100vw - 24px);
+        max-width: 440px;
+        padding: 8px 10px 6px;
+        text-align: center;
+      }
+
+      .wish-overlay::before {
+        inset: -36px -28px -28px;
+        background: radial-gradient(
+          ellipse closest-side at 50% 50%,
+          rgba(2, 4, 10, 0.56) 0%,
+          rgba(2, 4, 10, 0.32) 44%,
+          rgba(2, 4, 10, 0.10) 74%,
+          rgba(2, 4, 10, 0) 100%
+        );
+      }
+
+      .wish-title-stage {
+        left: 50%;
+        bottom: calc(max(20px, env(safe-area-inset-bottom) + 12px) + 132px);
+        max-width: calc(100vw - 20px);
+      }
+
+      .wish-title {
+        padding: 0.2em 0.26em 0.32em;
+        font-size: clamp(2.5rem, 13vw, 3.6rem);
+        text-align: center;
+      }
+
+      .wish-blessing {
+        font-size: clamp(0.9rem, 3.7vw, 1.02rem);
+        line-height: 1.7;
+        letter-spacing: 0.045em;
+      }
+
+      .wish-stanza + .wish-stanza {
+        margin-top: 7px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .stars-layer,
+      .code-line.is-active::before,
+      .code-line.is-active .tok-fn::after,
+      .code-line.is-epilogue .tok-fn,
+      .replay-btn.is-spinning .replay-btn__icon {
+        animation: none;
+      }
+
+      .wish-title,
+      .wish-char,
+      .code-line,
+      .code-panel,
+      .replay-btn {
+        transition-duration: 0.2s;
+      }
+
+      .wish-title-stage.is-written .wish-title,
+      .wish-char.is-visible,
+      .wish-char.is-visible.is-leading {
+        animation: none;
+      }
+
+      .wish-title-mask {
+        transition-duration: 0.18s;
+      }
+
+      .wish-title-spark,
+      .wish-char.is-leading::before {
+        display: none;
+      }
+
+      .wish-title {
+        filter:
+          drop-shadow(0 0 12px rgba(255, 150, 205, 0.6))
+          drop-shadow(0 0 30px rgba(255, 220, 240, 0.36))
+          drop-shadow(0 0 54px rgba(255, 130, 200, 0.26))
+          drop-shadow(0 3px 10px rgba(2, 4, 10, 0.82));
+      }
+
+      .wish-char,
+      .wish-char.is-visible {
+        filter: none;
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body data-mood="sakura">
+  <div class="sky-backdrop" aria-hidden="true">
+    <div class="stars-layer stars-layer--deep"></div>
+    <div class="stars-layer stars-layer--mid"></div>
+    <div class="stars-layer stars-layer--bright"></div>
+  </div>
+
+  <!-- 页面结构负责本文件；canvas id 固定为 scene -->
+  <canvas id="scene"></canvas>
+
+  <div class="cinema-vignette" aria-hidden="true"></div>
+
+  <div class="ui-layer">
+    <aside class="code-panel" id="code-panel" aria-label="noel.js 剧情代码装饰">
+      <button type="button" class="code-panel__header" id="code-panel-toggle" aria-expanded="true" aria-controls="code-panel-body" title="折叠或展开 noel.js">
+        <span class="code-panel__title-group">
+          <span class="window-dots" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </span>
+          <span class="code-panel__filename">noel.js</span>
+        </span>
+        <span class="code-panel__meta">
+          <span class="stage-pill" id="stage-pill">
+            <span class="stage-pill__dot" aria-hidden="true"></span>
+            <span id="stage-pill-text">ready</span>
+          </span>
+          <svg class="code-panel__chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 6l4 4 4-4"></path>
+          </svg>
+        </span>
+      </button>
+
+      <div class="code-panel__body" id="code-panel-body" role="list">
+        <div class="code-line" role="listitem">
+          <span class="code-line__num">1</span>
+          <span class="code-line__content"><span class="tok-comment">// 亲手点亮的冬夜粒子脚本</span></span>
+        </div>
+        <div class="code-line" role="listitem">
+          <span class="code-line__num">2</span>
+          <span class="code-line__content"><span class="tok-kw">async function</span> <span class="tok-fn">noel</span><span class="tok-punct">() {</span></span>
+        </div>
+        <div class="code-line" role="listitem" data-stage="gift" data-fn="openGift">
+          <span class="code-line__num">3</span>
+          <span class="code-line__content">&nbsp;&nbsp;<span class="tok-kw">await</span> <span class="tok-fn">openGift</span><span class="tok-punct">();</span> <span class="tok-comment">// 墨夜静候，磁浮开启微光礼匣</span></span>
+        </div>
+        <div class="code-line" role="listitem" data-stage="tree" data-fn="formTree">
+          <span class="code-line__num">4</span>
+          <span class="code-line__content">&nbsp;&nbsp;<span class="tok-kw">await</span> <span class="tok-fn">formTree</span><span class="tok-punct">();</span> <span class="tok-comment">// 双螺旋光魄升腾，凝结初阶霜晶树</span></span>
+        </div>
+        <div class="code-line" role="listitem" data-stage="shatter" data-fn="chargeIce">
+          <span class="code-line__num">5</span>
+          <span class="code-line__content">&nbsp;&nbsp;<span class="tok-kw">await</span> <span class="tok-fn">chargeIce</span><span class="tok-punct">();</span> <span class="tok-comment">// 屏息聚核，引爆冰粉星爆与花海波纹</span></span>
+        </div>
+        <div class="code-line" role="listitem" data-stage="cloud" data-fn="scatter">
+          <span class="code-line__num">6</span>
+          <span class="code-line__content">&nbsp;&nbsp;<span class="tok-kw">await</span> <span class="tok-fn">scatter</span><span class="tok-punct">();</span> <span class="tok-comment">// 展开斜倾银河星环，环绕冬夜穹顶</span></span>
+        </div>
+        <div class="code-line" role="listitem" data-stage="regather" data-fn="gather">
+          <span class="code-line__num">7</span>
+          <span class="code-line__content">&nbsp;&nbsp;<span class="tok-kw">await</span> <span class="tok-fn">gather</span><span class="tok-punct">();</span> <span class="tok-comment">// 龙卷倒吸，相变重铸厚实粉白华树</span></span>
+        </div>
+        <div class="code-line" role="listitem" data-stage="ribbon" data-fn="windRibbon">
+          <span class="code-line__num">8</span>
+          <span class="code-line__content">&nbsp;&nbsp;<span class="tok-kw">await</span> <span class="tok-fn">windRibbon</span><span class="tok-punct">();</span> <span class="tok-comment">// 粉金流光缠绕，唤醒挂饰与霜钻</span></span>
+        </div>
+        <div class="code-line" role="listitem" data-stage="heart" data-fn="lightHeart">
+          <span class="code-line__num">9</span>
+          <span class="code-line__content">&nbsp;&nbsp;<span class="tok-kw">await</span> <span class="tok-fn">lightHeart</span><span class="tok-punct">();</span> <span class="tok-comment">// 点亮树顶光雕爱心，定格黄金构图</span></span>
+        </div>
+        <div class="code-line" role="listitem" data-stage="wish" data-fn="writeWish">
+          <span class="code-line__num">10</span>
+          <span class="code-line__content">&nbsp;&nbsp;<span class="tok-kw">await</span> <span class="tok-fn">writeWish</span><span class="tok-punct">();</span> <span class="tok-comment">// 写下树底落款与冬夜祝福</span></span>
+        </div>
+        <div class="code-line" role="listitem" data-stage="pulseHeart" data-fn="pulseHeart">
+          <span class="code-line__num">11</span>
+          <span class="code-line__content">&nbsp;&nbsp;<span class="tok-kw">return</span> <span class="tok-fn">pulseHeart</span><span class="tok-punct">();</span> <span class="tok-comment">// 墨夜雪落，爱与华树长明</span></span>
+        </div>
+        <div class="code-line" role="listitem">
+          <span class="code-line__num">12</span>
+          <span class="code-line__content"><span class="tok-punct">}</span></span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="wish-title-stage" id="wish-title-stage">
+      <div class="wish-title-mask" id="wish-title-mask">
+        <h1 class="wish-title" id="wish-title">Merry Christmas</h1>
+      </div>
+      <span class="wish-title-spark" id="wish-title-spark" aria-hidden="true"></span>
+    </div>
+
+    <section class="wish-overlay" id="wish-overlay" aria-live="polite">
+      <p class="wish-blessing" id="wish-blessing" aria-label="比圣诞节先来的，是为你亲手点亮的这棵树。愿漫天风雪，皆落成温柔；岁岁年年，爱与浪漫常在。">
+        <span class="wish-stanza wish-stanza--first">
+          <span class="wish-line wish-line--1" id="wish-line-1" data-stanza="0" data-text="比圣诞节先来的">比圣诞节先来的</span>
+          <span class="wish-line wish-line--2" id="wish-line-2" data-stanza="0" data-text="是为你亲手点亮的这棵树">是为你亲手点亮的这棵树</span>
+        </span>
+        <span class="wish-stanza wish-stanza--second">
+          <span class="wish-line wish-line--3" id="wish-line-3" data-stanza="1" data-text="愿漫天风雪，皆落成温柔">愿漫天风雪，皆落成温柔</span>
+          <span class="wish-line wish-line--4" id="wish-line-4" data-stanza="1" data-text="岁岁年年，爱与浪漫常在">岁岁年年，爱与浪漫常在</span>
+        </span>
+      </p>
+    </section>
+
+    <div class="controls" id="controls">
+      <button type="button" class="replay-btn" id="replay-btn" aria-label="播放或重播圣诞树剧情">
+        <svg class="replay-btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+          <path d="M3 3v5h5"></path>
+        </svg>
+        <span id="replay-btn-label">重播</span>
+      </button>
+      <p class="engine-hint" id="engine-hint" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <script src="js/tree.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>
