@@ -55,6 +55,11 @@
   var TITLE_WRITE_DURATION_MS = 1380;
   var TITLE_CHARS_START_MS = 1780;
 
+  // BGM："Wish Background" by Kevin MacLeod (incompetech.com), CC BY 4.0
+  var BGM_TARGET_VOLUME = 0.58;
+  var BGM_FADE_MS = 1200;
+  var BGM_MUTED_KEY = 'particle-tree-bgm-muted';
+
   var state = {
     engineRef: null,
     initialized: false,
@@ -83,6 +88,8 @@
     wishBlessing: null,
     wishLines: [],
     controls: null,
+    bgm: null,
+    bgmBtn: null,
     replayBtn: null,
     replayBtnLabel: null,
     stagePill: null,
@@ -771,6 +778,226 @@
     }
   }
 
+  // ---------- BGM 控制器 ----------
+  var bgmState = {
+    manualMuted: false,
+    fadeRaf: 0,
+    unlockBound: false,
+    wasPlayingBeforeHidden: false,
+  };
+
+  function readPersistedBgmMuted() {
+    try {
+      return window.localStorage.getItem(BGM_MUTED_KEY) === '1';
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function persistBgmMuted() {
+    try {
+      window.localStorage.setItem(BGM_MUTED_KEY, bgmState.manualMuted ? '1' : '0');
+    } catch (_err) {
+      // file:// 等环境 localStorage 可能抛错，静默降级为仅变量记忆
+    }
+  }
+
+  function cancelBgmFade() {
+    if (bgmState.fadeRaf) {
+      window.cancelAnimationFrame(bgmState.fadeRaf);
+      bgmState.fadeRaf = 0;
+    }
+  }
+
+  function syncBgmButton() {
+    if (!dom.bgmBtn) {
+      return;
+    }
+    var playing = Boolean(dom.bgm && !dom.bgm.paused);
+    dom.bgmBtn.classList.toggle('is-playing', playing);
+    dom.bgmBtn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+    dom.bgmBtn.setAttribute('aria-label', playing ? '静音背景音乐' : '播放背景音乐');
+  }
+
+  function setBgmHint(on) {
+    if (dom.bgmBtn) {
+      dom.bgmBtn.classList.toggle('bgm-hint', Boolean(on));
+    }
+  }
+
+  function fadeBgmIn() {
+    if (!dom.bgm) {
+      return;
+    }
+    cancelBgmFade();
+    var start = null;
+    function frame(now) {
+      if (start === null) {
+        start = now;
+      }
+      var t = Math.max(0, Math.min(1, (now - start) / BGM_FADE_MS));
+      // ease-out：起音柔和、尾段平稳落到目标音量
+      var eased = 1 - (1 - t) * (1 - t);
+      try {
+        dom.bgm.volume = BGM_TARGET_VOLUME * eased;
+      } catch (_err) {
+        // 个别环境 volume 只读，忽略即可
+      }
+      if (t < 1) {
+        bgmState.fadeRaf = window.requestAnimationFrame(frame);
+      } else {
+        bgmState.fadeRaf = 0;
+        try {
+          dom.bgm.volume = BGM_TARGET_VOLUME;
+        } catch (_err) {}
+      }
+    }
+    bgmState.fadeRaf = window.requestAnimationFrame(frame);
+  }
+
+  function removeBgmUnlock() {
+    if (bgmState.unlockBound) {
+      document.removeEventListener('pointerdown', handleBgmUnlock);
+      bgmState.unlockBound = false;
+    }
+  }
+
+  function handleBgmUnlock(event) {
+    // 点 BGM 按钮本身走 toggle 逻辑，不消费这次解锁
+    if (dom.bgmBtn && event.target && dom.bgmBtn.contains(event.target)) {
+      return;
+    }
+    removeBgmUnlock();
+    if (bgmState.manualMuted) {
+      return;
+    }
+    playBgmWithFade();
+  }
+
+  function bindBgmUnlock() {
+    if (!bgmState.unlockBound) {
+      document.addEventListener('pointerdown', handleBgmUnlock, { passive: true });
+      bgmState.unlockBound = true;
+    }
+  }
+
+  function onBgmPlayBlocked() {
+    // autoplay 被拦截不报错：呼吸提示 + 等任意一次非按钮交互解锁
+    if (!bgmState.manualMuted) {
+      setBgmHint(true);
+      bindBgmUnlock();
+    }
+    syncBgmButton();
+  }
+
+  function playBgmWithFade() {
+    if (!dom.bgm || bgmState.manualMuted) {
+      return;
+    }
+    cancelBgmFade();
+    try {
+      dom.bgm.volume = 0;
+    } catch (_err) {}
+    var result;
+    try {
+      result = dom.bgm.play();
+    } catch (_err) {
+      onBgmPlayBlocked();
+      return;
+    }
+    function onPlaying() {
+      if (bgmState.manualMuted) {
+        // play() 待决期间用户已手动静音，立即停下
+        dom.bgm.pause();
+        syncBgmButton();
+        return;
+      }
+      setBgmHint(false);
+      removeBgmUnlock();
+      fadeBgmIn();
+      syncBgmButton();
+    }
+    if (result && typeof result.then === 'function') {
+      result.then(onPlaying, onBgmPlayBlocked);
+    } else {
+      onPlaying();
+    }
+  }
+
+  function pauseBgmByUser() {
+    bgmState.manualMuted = true;
+    persistBgmMuted();
+    cancelBgmFade();
+    setBgmHint(false);
+    removeBgmUnlock();
+    if (dom.bgm) {
+      dom.bgm.pause();
+    }
+    syncBgmButton();
+  }
+
+  function toggleBgm() {
+    if (!dom.bgm) {
+      return;
+    }
+    if (!dom.bgm.paused) {
+      pauseBgmByUser();
+    } else {
+      bgmState.manualMuted = false;
+      persistBgmMuted();
+      playBgmWithFade();
+    }
+  }
+
+  function restartBgmForReplay() {
+    if (!dom.bgm || bgmState.manualMuted) {
+      return;
+    }
+    cancelBgmFade();
+    try {
+      dom.bgm.currentTime = 0;
+    } catch (_err) {}
+    playBgmWithFade();
+  }
+
+  function handleBgmVisibility() {
+    if (!dom.bgm) {
+      return;
+    }
+    if (document.hidden) {
+      bgmState.wasPlayingBeforeHidden = !dom.bgm.paused;
+      if (bgmState.wasPlayingBeforeHidden) {
+        cancelBgmFade();
+        dom.bgm.pause();
+        syncBgmButton();
+      }
+    } else {
+      var resume = bgmState.wasPlayingBeforeHidden && !bgmState.manualMuted;
+      bgmState.wasPlayingBeforeHidden = false;
+      if (resume) {
+        playBgmWithFade();
+      }
+    }
+  }
+
+  function initBgm() {
+    if (!dom.bgm) {
+      return;
+    }
+    bgmState.manualMuted = readPersistedBgmMuted();
+    if (dom.bgmBtn) {
+      dom.bgmBtn.addEventListener('click', toggleBgm);
+    }
+    dom.bgm.addEventListener('play', syncBgmButton);
+    dom.bgm.addEventListener('pause', syncBgmButton);
+    document.addEventListener('visibilitychange', handleBgmVisibility);
+    syncBgmButton();
+    if (!bgmState.manualMuted) {
+      // 静默尝试 autoplay；被拦截走呼吸提示 + pointerdown 解锁
+      playBgmWithFade();
+    }
+  }
+
   function collectDom() {
     dom.canvas = document.getElementById('scene');
     dom.codePanel = document.getElementById('code-panel');
@@ -785,6 +1012,8 @@
       document.querySelectorAll('#wish-blessing .wish-line')
     );
     dom.controls = document.getElementById('controls');
+    dom.bgm = document.getElementById('bgm');
+    dom.bgmBtn = document.getElementById('bgm-btn');
     dom.replayBtn = document.getElementById('replay-btn');
     dom.replayBtnLabel = document.getElementById('replay-btn-label');
     dom.stagePill = document.getElementById('stage-pill');
@@ -807,6 +1036,7 @@
       dom.replayBtn.addEventListener('click', function () {
         triggerPlay(true);
         spinButtonIcon();
+        restartBgmForReplay();
       });
     }
     if (dom.codePanelToggle) {
@@ -825,6 +1055,7 @@
   function boot() {
     collectDom();
     bindEvents();
+    initBgm();
     triggerPlay(false);
 
     // 若首次执行时 tree.js 尚未挂出，页面 load 后再静默尝试一次
