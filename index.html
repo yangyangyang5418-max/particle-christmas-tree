@@ -1266,7 +1266,9 @@
       }
     }
 
-    /* mobile-fix v20261224d: no backdrop blur over WebGL on mobile (iOS compositor) */
+    /* profiles v20261224e: desktop keeps backdrop blur + 5-layer breathing
+       finale glow; mobile (below) gets no backdrop blur over WebGL
+       (iOS compositor) and a static 3-layer glow, no infinite animation. */
     @media (max-width: 768px), (pointer: coarse) {
       .code-panel, .replay-btn, .bgm-btn {
         backdrop-filter: none;
@@ -1276,11 +1278,12 @@
         background: linear-gradient(102deg, rgba(2,6,16,0.62) 0%, rgba(3,9,20,0.42) 58%, rgba(3,9,20,0.08) 100%);
       }
       .replay-btn, .bgm-btn { background: rgba(6,16,36,0.72); }
-      /* mobile-fix v20261224d: finale must not repaint huge filters forever.
-         The 5-layer 110-130px drop-shadow breathing animation over WebGL is
-         the prime suspect for iOS tab termination after one full play. */
+      /* Finale must not repaint huge filters forever: the desktop 5-layer
+         110-130px drop-shadow breathing animation over WebGL is the prime
+         suspect for iOS tab termination after one full play. Mobile gets
+         a static 3-layer medium glow instead; animation stays off. */
       .wish-title-stage.is-written .wish-title { animation: none; }
-      .wish-title { filter: drop-shadow(0 0 12px rgba(255,150,205,0.55)) drop-shadow(0 3px 10px rgba(2,4,10,0.82)); }
+      .wish-title { filter: drop-shadow(0 0 14px rgba(255,150,205,0.65)) drop-shadow(0 0 36px rgba(255,220,240,0.38)) drop-shadow(0 3px 10px rgba(2,4,10,0.82)); }
       .code-line.is-epilogue .tok-fn { animation: none; }
       .stars-layer { animation: none; }
       .wish-char { will-change: auto; }

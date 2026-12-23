@@ -1,4 +1,7 @@
-// Winter nocturne. mobile-fix v20261224d: particle count unchanged; lower DPR/AA/memory on mobile.
+// Winter nocturne. profiles v20261224e: desktop full quality (DPR<=2, 60fps,
+// 64px points, alps 2048 / garden 512, AA on); mobile (coarse/narrow) DPR<=1.25
+// with adaptive drop to 1.0, 45fps (10fps after t>=30 finale), 48px points,
+// alps 1024 / garden 256, AA off. Mobile particle count unchanged: 20360.
 // All motion is sampled from one clock; no per-play tweens.
 (() => {
   'use strict';
@@ -56,7 +59,7 @@
   // Bake moonlit relief once. Sweep a ridged height field from the distant
   // divide towards the lake; adjacent samples give slope and snow exposure.
   function alps(mobile) {
-    const w = mobile ? 512 : 2048, h = w/4;
+    const w = mobile ? 1024 : 2048, h = w/4;
     const ctx = paper(w,h), pixels = ctx.createImageData(w,h);
     const rand = randomStream(3182);
     const table = Float32Array.from({ length:65536 }, rand);
@@ -1243,7 +1246,7 @@
     const pointer = matchMedia('(pointer: coarse)');
     u.center.value = .5;
     let set, mobile, wide, distance, width, height, dpr;
-    let dprCap = 1, slowFrames = 0, lastFrameAt = 0, resizeTimer = 0;
+    let dprCap = 1.25, slowFrames = 0, lastFrameAt = 0, resizeTimer = 0;
     let start = null, stage = -1, frame, run = 0;
     function resize() {
       const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
@@ -1263,7 +1266,7 @@
       u.dpr.value = dpr;
       u.pixels.value = h*dpr*focal;
       u.boost.value = low ? 1.39 : 1;
-      u.maxPoint.value = low ? 40 : 64;
+      u.maxPoint.value = low ? 48 : 64;
       u.spread.value = min(1,span*aspect/13.6);
       if (mobile===low) return;
       mobile = low;
@@ -1306,17 +1309,20 @@
       camera.lookAt(0,0,0);
       camera.setViewOffset(width,height,width*shift,height*lift,width,height);
     }
-    let lastRenderAt = 0;
+    let nextRenderAt = 0;
     function animate(now) {
       frame = requestAnimationFrame(animate);
       const t = start===null ? 0 : max(0,(now-start)/1000);
-      // Mobile: 30fps during play; after the finale settles (t>=30) drop to
+      // Mobile: 45fps during play; after the finale settles (t>=30) drop to
       // ~10fps so sustained GPU/compositor pressure cannot kill the tab.
+      // A render schedule (not a plain interval check) averages 45fps on
+      // both 60Hz and 120Hz displays. Desktop renders every rAF (60fps+).
       // Particle count and desktop rendering are untouched.
       if (mobile) {
-        const interval = t>=30 ? 100 : 33;
-        if (now-lastRenderAt<interval) return;
-        lastRenderAt = now;
+        const interval = t>=30 ? 100 : 1000/45;
+        if (now+4<nextRenderAt) return;
+        nextRenderAt = nextRenderAt<now-interval ? now+interval
+          : nextRenderAt+interval;
       }
       const playback = run;
       while (stage>=0 && stage+1<stages.length && t>=stages[stage+1][1]) {
@@ -1332,10 +1338,11 @@
       compose(t);
       set.update(t);
       renderer.render(scene,camera);
-      // Adaptive resolution (mobile only): sustained slow frames drop DPR
-      // 1.25 -> 1.0 once. Particle count is never touched.
-      if (mobile && dprCap>1) {
-        if (lastFrameAt && now-lastFrameAt>34) {
+      // Adaptive resolution (mobile only, during play only -- never during
+      // the 10fps finale, where gaps are intentional): sustained slow
+      // frames drop DPR 1.25 -> 1.0 once. Particle count is never touched.
+      if (mobile && dprCap>1 && t<30) {
+        if (lastFrameAt && now-lastFrameAt>40) {
           if (++slowFrames>=90) { dprCap = 1; slowFrames = 0; resize(); }
         } else slowFrames = max(0,slowFrames-2);
       }
