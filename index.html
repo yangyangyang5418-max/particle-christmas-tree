@@ -1266,7 +1266,7 @@
       }
     }
 
-    /* mobile-fix v20261224c: no backdrop blur over WebGL on mobile (iOS compositor) */
+    /* mobile-fix v20261224d: no backdrop blur over WebGL on mobile (iOS compositor) */
     @media (max-width: 768px), (pointer: coarse) {
       .code-panel, .replay-btn, .bgm-btn {
         backdrop-filter: none;
@@ -1276,6 +1276,15 @@
         background: linear-gradient(102deg, rgba(2,6,16,0.62) 0%, rgba(3,9,20,0.42) 58%, rgba(3,9,20,0.08) 100%);
       }
       .replay-btn, .bgm-btn { background: rgba(6,16,36,0.72); }
+      /* mobile-fix v20261224d: finale must not repaint huge filters forever.
+         The 5-layer 110-130px drop-shadow breathing animation over WebGL is
+         the prime suspect for iOS tab termination after one full play. */
+      .wish-title-stage.is-written .wish-title { animation: none; }
+      .wish-title { filter: drop-shadow(0 0 12px rgba(255,150,205,0.55)) drop-shadow(0 3px 10px rgba(2,4,10,0.82)); }
+      .code-line.is-epilogue .tok-fn { animation: none; }
+      .stars-layer { animation: none; }
+      .wish-char { will-change: auto; }
+      .wish-char.is-visible { text-shadow: 0 0 10px rgba(255,184,222,0.4); }
     }
   </style>
 </head>

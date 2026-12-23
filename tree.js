@@ -1,4 +1,4 @@
-// Winter nocturne. mobile-fix v20261224c: particle count unchanged; lower DPR/AA/memory on mobile.
+// Winter nocturne. mobile-fix v20261224d: particle count unchanged; lower DPR/AA/memory on mobile.
 // All motion is sampled from one clock; no per-play tweens.
 (() => {
   'use strict';
@@ -56,7 +56,7 @@
   // Bake moonlit relief once. Sweep a ridged height field from the distant
   // divide towards the lake; adjacent samples give slope and snow exposure.
   function alps(mobile) {
-    const w = mobile ? 1024 : 2048, h = w/4;
+    const w = mobile ? 512 : 2048, h = w/4;
     const ctx = paper(w,h), pixels = ctx.createImageData(w,h);
     const rand = randomStream(3182);
     const table = Float32Array.from({ length:65536 }, rand);
@@ -115,8 +115,8 @@
 
   // Tile of overlapping soft petals. Paint across the wrap seam before
   // defocusing; mipmaps then filter the folds as they recede into mist.
-  function garden() {
-    const w = 512, pad = 52, rand = randomStream(345);
+  function garden(mobile) {
+    const w = mobile ? 256 : 512, pad = 52, rand = randomStream(345);
     const c = paper(w+2*pad);
     c.fillStyle = '#260000';
     c.fillRect(0,0,c.canvas.width,c.canvas.height);
@@ -1138,7 +1138,7 @@
       return tex;
     }
     uniforms.mountains = {value:texture(alps(mobile))};
-    const velvet = texture(garden());
+    const velvet = texture(garden(mobile));
     velvet.wrapS = velvet.wrapT = T.RepeatWrapping;
     uniforms.velvet = {value:velvet};
     const updateGift = present(T,root,texture,uniforms);
@@ -1243,7 +1243,7 @@
     const pointer = matchMedia('(pointer: coarse)');
     u.center.value = .5;
     let set, mobile, wide, distance, width, height, dpr;
-    let dprCap = 1.25, slowFrames = 0, lastFrameAt = 0, resizeTimer = 0;
+    let dprCap = 1, slowFrames = 0, lastFrameAt = 0, resizeTimer = 0;
     let start = null, stage = -1, frame, run = 0;
     function resize() {
       const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
@@ -1306,9 +1306,18 @@
       camera.lookAt(0,0,0);
       camera.setViewOffset(width,height,width*shift,height*lift,width,height);
     }
+    let lastRenderAt = 0;
     function animate(now) {
       frame = requestAnimationFrame(animate);
       const t = start===null ? 0 : max(0,(now-start)/1000);
+      // Mobile: 30fps during play; after the finale settles (t>=30) drop to
+      // ~10fps so sustained GPU/compositor pressure cannot kill the tab.
+      // Particle count and desktop rendering are untouched.
+      if (mobile) {
+        const interval = t>=30 ? 100 : 33;
+        if (now-lastRenderAt<interval) return;
+        lastRenderAt = now;
+      }
       const playback = run;
       while (stage>=0 && stage+1<stages.length && t>=stages[stage+1][1]) {
         notify(stages[++stage][0]);
