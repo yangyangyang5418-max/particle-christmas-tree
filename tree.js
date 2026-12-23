@@ -1,4 +1,4 @@
-// Winter nocturne. mobile-fix v20261224b: particle count unchanged; lower DPR/AA/memory on mobile.
+// Winter nocturne. mobile-fix v20261224c: particle count unchanged; lower DPR/AA/memory on mobile.
 // All motion is sampled from one clock; no per-play tweens.
 (() => {
   'use strict';
@@ -330,7 +330,7 @@
     }`;
 
   const common = `
-    uniform float t, pixels, boost, aspect, spread, breath;
+    uniform float t, pixels, boost, aspect, spread, breath, maxPoint;
     varying vec3 tint;
     varying float alpha, rays;
     const float TAU = 6.2831853;
@@ -340,7 +340,7 @@
     void pointAt(vec3 p, float size, float weight, vec3 color, float star) {
       vec4 mv = modelViewMatrix*vec4(p,1.);
       gl_Position = projectionMatrix*mv;
-      gl_PointSize = clamp(pixels*size/(-mv.z),1.,64.);
+      gl_PointSize = clamp(pixels*size/(-mv.z),1.,maxPoint);
       tint = color;
       alpha = weight;
       rays = star;
@@ -456,11 +456,11 @@
       tint = mix(vec3(.66,.81,1.),vec3(1.,.96,1.),seed.y);
       if (star< -1.5) {
         float span = 14.+36.*size*min(1.,.42+.45*aspect);
-        gl_PointSize = span*dpr;
+        gl_PointSize = min(span*dpr,maxPoint);
         crystal = vec2(TAU*seed.y+t*(.54*seed.z-.27),1.72/span+.039*size);
         tint = mix(vec3(.73,.88,1.),vec3(1.,.88,.93),seed.z);
       } else if (star<0.) {
-        gl_PointSize = (12.+22.*size)*dpr;
+        gl_PointSize = min((12.+22.*size)*dpr,maxPoint);
         tint = mix(vec3(1.,.62,.8),vec3(1.,.97,.88),seed.z);
       }
       alpha = power*(1.-.15*breath)*mix(1.,.11+.89*smoothstep(2.,5.6,t),moving);
@@ -1239,16 +1239,20 @@
     const focal = .5/Math.tan(22*PI/180);
     const u = {aim:{value:new T.Vector2()}};
     for (const key of ['t','pixels','dpr','boost','aspect','center','distanceToTree',
-      'flash','mist','crown','pulse','spread','yaw','lift','breath']) u[key] = {value:0};
+      'flash','mist','crown','pulse','spread','yaw','lift','breath','maxPoint']) u[key] = {value:0};
     const pointer = matchMedia('(pointer: coarse)');
     u.center.value = .5;
     let set, mobile, wide, distance, width, height, dpr;
+    let dprCap = 1.25, slowFrames = 0, lastFrameAt = 0, resizeTimer = 0;
     let start = null, stage = -1, frame, run = 0;
     function resize() {
       const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
       const low = w<=768 || pointer.matches;
-      const ratio = min(devicePixelRatio||1,low ? 1.25 : 2);
+      const ratio = min(devicePixelRatio||1,low ? dprCap : 2);
       if (w===width && h===height && dpr===ratio && low===mobile) return;
+      // Ignore Safari address-bar height jitter on mobile: reallocating the
+      // drawing buffer repeatedly pressures iOS GPU memory.
+      if (low && mobile && w===width && dpr===ratio && Math.abs(h-height)<140) return;
       width = w; height = h; dpr = ratio;
       const aspect = w/h;
       wide = !low && aspect>1.05;
@@ -1259,6 +1263,7 @@
       u.dpr.value = dpr;
       u.pixels.value = h*dpr*focal;
       u.boost.value = low ? 1.39 : 1;
+      u.maxPoint.value = low ? 40 : 64;
       u.spread.value = min(1,span*aspect/13.6);
       if (mobile===low) return;
       mobile = low;
@@ -1318,11 +1323,23 @@
       compose(t);
       set.update(t);
       renderer.render(scene,camera);
+      // Adaptive resolution (mobile only): sustained slow frames drop DPR
+      // 1.25 -> 1.0 once. Particle count is never touched.
+      if (mobile && dprCap>1) {
+        if (lastFrameAt && now-lastFrameAt>34) {
+          if (++slowFrames>=90) { dprCap = 1; slowFrames = 0; resize(); }
+        } else slowFrames = max(0,slowFrames-2);
+      }
+      lastFrameAt = now;
     }
     resize();
-    const observer = new ResizeObserver(resize);
+    function scheduleResize() {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(resize,180);
+    }
+    const observer = new ResizeObserver(scheduleResize);
     observer.observe(canvas);
-    window.addEventListener('resize',resize);
+    window.addEventListener('resize',scheduleResize);
     pointer.addEventListener('change',resize);
     frame = requestAnimationFrame(animate);
     return {
@@ -1336,7 +1353,8 @@
         run++;
         cancelAnimationFrame(frame);
         observer.disconnect();
-        window.removeEventListener('resize',resize);
+        clearTimeout(resizeTimer);
+        window.removeEventListener('resize',scheduleResize);
         pointer.removeEventListener('change',resize);
         set.dispose();
         // A canvas may be initialized again with this same WebGL context.

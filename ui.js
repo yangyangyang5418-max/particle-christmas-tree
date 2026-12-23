@@ -784,6 +784,7 @@
     fadeRaf: 0,
     unlockBound: false,
     wasPlayingBeforeHidden: false,
+    loadStarted: false,
   };
 
   function readPersistedBgmMuted() {
@@ -895,6 +896,12 @@
       return;
     }
     cancelBgmFade();
+    if (!bgmState.loadStarted) {
+      // preload="none": only fetch/decode audio after a user gesture,
+      // keeping startup memory for the WebGL scene on mobile Safari.
+      bgmState.loadStarted = true;
+      try { dom.bgm.load(); } catch (_err) {}
+    }
     try {
       dom.bgm.volume = 0;
     } catch (_err) {}
@@ -993,8 +1000,9 @@
     document.addEventListener('visibilitychange', handleBgmVisibility);
     syncBgmButton();
     if (!bgmState.manualMuted) {
-      // 静默尝试 autoplay；被拦截走呼吸提示 + pointerdown 解锁
-      playBgmWithFade();
+      // preload="none"：不提前加载/解码音频，呼吸提示 + 首次点击解锁播放
+      setBgmHint(true);
+      bindBgmUnlock();
     }
   }
 

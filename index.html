@@ -1265,6 +1265,18 @@
         transform: none;
       }
     }
+
+    /* mobile-fix v20261224c: no backdrop blur over WebGL on mobile (iOS compositor) */
+    @media (max-width: 768px), (pointer: coarse) {
+      .code-panel, .replay-btn, .bgm-btn {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+      .code-panel {
+        background: linear-gradient(102deg, rgba(2,6,16,0.62) 0%, rgba(3,9,20,0.42) 58%, rgba(3,9,20,0.08) 100%);
+      }
+      .replay-btn, .bgm-btn { background: rgba(6,16,36,0.72); }
+    }
   </style>
 </head>
 <body data-mood="sakura">
@@ -1398,7 +1410,7 @@
   </div>
 
   <!-- BGM: "Wish Background" by Kevin MacLeod (incompetech.com), CC BY 4.0 -->
-  <audio id="bgm" src="assets/bgm.m4a" preload="metadata" loop playsinline></audio>
+  <audio id="bgm" src="assets/bgm.m4a" preload="none" loop playsinline></audio>
 
   <script src="tree.js"></script>
   <script src="ui.js"></script>
