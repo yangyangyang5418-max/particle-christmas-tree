@@ -1,4 +1,5 @@
-// Winter nocturne. All motion is sampled from one clock; no per-play tweens.
+// Winter nocturne. mobile-fix v20261224: <=12k particles, DPR<=1.25 on mobile.
+// All motion is sampled from one clock; no per-play tweens.
 (() => {
   'use strict';
 
@@ -55,7 +56,7 @@
   // Bake moonlit relief once. Sweep a ridged height field from the distant
   // divide towards the lake; adjacent samples give slope and snow exposure.
   function alps(mobile) {
-    const w = mobile ? 1024 : 2048, h = w/4;
+    const w = mobile ? 512 : 2048, h = w/4;
     const ctx = paper(w,h), pixels = ctx.createImageData(w,h);
     const rand = randomStream(3182);
     const table = Float32Array.from({ length:65536 }, rand);
@@ -114,8 +115,8 @@
 
   // Tile of overlapping soft petals. Paint across the wrap seam before
   // defocusing; mipmaps then filter the folds as they recede into mist.
-  function garden() {
-    const w = 512, pad = 52, rand = randomStream(345);
+  function garden(mobile) {
+    const w = mobile ? 256 : 512, pad = mobile ? 26 : 52, rand = randomStream(345);
     const c = paper(w+2*pad);
     c.fillStyle = '#260000';
     c.fillRect(0,0,c.canvas.width,c.canvas.height);
@@ -179,7 +180,7 @@
   // losing the smaller, more widely scattered blooms under the mountains.
   function roseBed(mobile) {
     const rand = randomStream(731), position = [], seed = [];
-    const count = mobile ? 30 : 32, per = mobile ? 59 : 154;
+    const count = mobile ? 24 : 32, per = mobile ? 35 : 154;
     const reach = mobile ? 6.1 : 3.6;
     function site() {
       let x, z, r;
@@ -204,7 +205,7 @@
         seed.push(high*(.48+.52*shade),rand(),rand());
       }
     }
-    for (let j=0; j<(mobile ? 250 : 712); j++) {
+    for (let j=0; j<(mobile ? 120 : 712); j++) {
       const [x,z] = site();
       position.push(x,-3.1,z);
       seed.push(-1,rand(),rand());
@@ -950,8 +951,8 @@
   function particles(mobile, kind) {
     const core = kind==='CORE', frost = kind==='FROST';
     const rand = randomStream(core ? 387 : frost ? 149 : 735);
-    const count = core ? (mobile ? 2800 : 6800) :
-      frost ? (mobile ? 2000 : 4800) : (mobile ? 7600 : 19200);
+    const count = core ? (mobile ? 1400 : 6800) :
+      frost ? (mobile ? 1000 : 4800) : (mobile ? 3800 : 19200);
     const points = [];
     function add(x,y,z,ratio,localY) {
       points.push({x,y,z,r2:x*x+z*z,ratio,localY});
@@ -1014,7 +1015,7 @@
 
   function sparks(mobile,heart) {
     const rand = randomStream(129), position = [], seed = [];
-    const count = heart ? (mobile ? 2000 : 5400) : (mobile ? 2250 : 6750);
+    const count = heart ? (mobile ? 900 : 5400) : (mobile ? 900 : 6750);
     let azimuth, latitude;
     for (let i=0; i<count; i++) {
       if (heart) {
@@ -1036,7 +1037,7 @@
 
   function weatherData(mobile, background) {
     const rand = randomStream(background ? 119 : 193), position = [], seed = [];
-    const counts = mobile ? [840,510,270,40] : [2420,1390,720,110];
+    const counts = mobile ? [420,260,140,24] : [2420,1390,720,110];
     counts.forEach((count,layer) => {
       if ((layer<2)!==background) return;
       for (let i=0; i<count; i++) {
@@ -1135,7 +1136,7 @@
       return new T.CanvasTexture(ctx.canvas);
     }
     uniforms.mountains = {value:texture(alps(mobile))};
-    const velvet = texture(garden());
+    const velvet = texture(garden(mobile));
     velvet.wrapS = velvet.wrapT = T.RepeatWrapping;
     uniforms.velvet = {value:velvet};
     const updateGift = present(T,root,texture,uniforms);
@@ -1173,7 +1174,7 @@
     const dust = layer(tree,geometry(sparks(mobile,false)),effects,glow,5,{},true);
     const heart = layer(root,geometry(sparks(mobile,true)),effects,glow,6,{HEART:1},true);
 
-    const strip = new T.PlaneGeometry(1,2,mobile ? 360 : 720,1);
+    const strip = new T.PlaneGeometry(1,2,mobile ? 180 : 720,1);
     strip.translate(.5,0,0);
     const guide = layer(root,strip,trail,silk,4);
     const counter = layer(root,strip,trail,silk,4,{SECONDARY:1});
@@ -1229,7 +1230,8 @@
       canvas.style.width = '100vw';
       canvas.style.height = '100vh';
     }
-    const renderer = new T.WebGLRenderer({canvas,antialias:true});
+    const lowPower = (canvas.clientWidth||innerWidth)<=768 || matchMedia('(pointer: coarse)').matches;
+    const renderer = new T.WebGLRenderer({canvas,antialias:!lowPower,powerPreference:lowPower?'low-power':'high-performance'});
     const scene = new T.Scene();
     const camera = new T.PerspectiveCamera(44,1,.1,90);
     const focal = .5/Math.tan(22*PI/180);
@@ -1243,7 +1245,7 @@
     function resize() {
       const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
       const low = w<=768 || pointer.matches;
-      const ratio = min(devicePixelRatio||1,low ? 1.5 : 2);
+      const ratio = min(devicePixelRatio||1,low ? 1.25 : 2);
       if (w===width && h===height && dpr===ratio && low===mobile) return;
       width = w; height = h; dpr = ratio;
       const aspect = w/h;
